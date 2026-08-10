@@ -10,6 +10,8 @@ behavioral-epidemic-project/
 │   ├── 02_sir_model.ipynb
 │   ├── 03_behavioral_sir.ipynb
 │   └── 04_memory_model.ipynb
+├── resources_used/
+│   └── behavioral_epidemic_student_guide.pdf
 ├── src/
 │   ├── models.py
 │   └── analysis.py
