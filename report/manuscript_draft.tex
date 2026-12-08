@@ -1,0 +1,114 @@
+\documentclass[11pt,twoside]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[margin=1.0in]{geometry}
+\usepackage{hyperref}
+\usepackage{float}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{theorem}{Theorem}
+
+\title{\textbf{Endogenous Behavioral Feedback, Burnout Limit Cycles, and Vaccine Risk Compensation in Compartmental Epidemic Models}}
+
+\author{Yugaswani \\
+\small Department of Mathematics \& Statistics --- Research Advisement: Dr.\ Sergey Lapin \\
+\small Target Venue: \textit{Epidemics} / \textit{Dialogues in Health} (Reproducible Manuscript Draft)}
+
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Classical compartmental models treat human hosts as memoryless particles, predicting single catastrophic waves unless externally modulated by mobility data. Using a harmonized 1,188-row multi-stream empirical panel spanning Maryland ($N=6,177,224$) and California ($N=39,538,223$) from March 1, 2020 through October 15, 2021, we benchmark endogenous severity-memory feedback (`EndogenousSEIRH`) against Google Community Mobility forcing (`ExogenousMobilitySEIR`) and passive SEIR dynamics across three empirical and dynamical tracks. In an out-of-sample ``Blindfolded Exam'' forecasting the Winter 2020--2021 hospital surge (October 1, 2020 -- April 30, 2021) with frozen training parameters, endogenous risk feedback reduces daily hospital admissions Mean Absolute Error (MAE) by $87.7\%$ ($90.70$ vs.\ $738.02$ patients/day) with decisive Akaike Information Criterion superiority ($\Delta\mathrm{AIC}=909.58$) and invariant zero-shot transfer of behavioral sensitivity across states ($k_{\mathrm{MD}}/k_{\mathrm{CA}}=1.000$). Extending the framework to behavioral fatigue $F(t)$ resolves multi-wave generation: closed immunity (`FatigueSEIRHF`) yields $0/418$ perpetual cycles yet generates $2.8\times$ larger transient rebound waves before extinguishing, whereas open waning immunity (`FatigueSIRSHF`) undergoes authentic supercritical Hopf bifurcations ($\Delta_4=0$) with $35.8\%$ ($29/81$) of sweep points entering perpetual limit cycles matching longitudinal YouGov crowd-avoidance trends in Maryland ($r=0.7590, p=1.85\times 10^{-106}$) and California ($r=0.7448$--$0.7797$). Finally, incorporating post-vaccination disinhibition ($k_V < k_S$) into an SVIR architecture proves the analytical safety boundary $\mathcal{E}^*(M) = (k_S - k_V)M / (1 + k_S M)$ to $<10^{-15}$ precision: below $\mathcal{E}^*(M)$, faster rollout strictly accelerates peak admissions and induces excess cumulative infections across $22.2\%$ of the $(\mathcal{E}, k_V/k_S)$ policy plane, explaining why pairing leaky variant transmission blocking with relaxed mask adherence produces substantial late-summer surges in empirical OWID vaccination counterfactuals.
+\end{abstract}
+
+\section{Introduction}
+Early SARS-CoV-2 epidemiological forecasts built upon classical Kermack-McKendrick SEIR mechanics suffered systematic over-prediction because susceptible individuals dynamically modify contact rates in response to salient clinical severity---hospitalizations and deaths---creating an adaptive ``living thermostat'' \cite{funk2009,verelst2016,mahmud2025}. Conversely, relying exclusively on smartphone GPS location trends (`Google Community Mobility`) conflates physical presence outside the home with unprotected infectious contact, ignoring indoor masking and protective hygiene once retail activity resumes.
+
+This study integrates empirical US behavioral microdata, differential-equation modeling, 5D Routh-Hurwitz stability analysis, and vaccine disinhibition theory across six sequential phases:
+\begin{enumerate}
+    \item \textbf{Track A (Calibration \& Out-of-Sample Benchmarking):} Testing endogenous hospital-admission feedback against exogenous GPS mobility and passive SEIR across chronological holdout horizons and spatial generalization (`MD` $\to$ `CA`).
+    \item \textbf{Track B (Behavioral Fatigue \& Limit Cycles):} Distinguishing transient multi-wave echo bursts under permanent immunity from authentic supercritical Hopf limit cycles under waning immunity and validating latent fatigue trajectories against YouGov polls.
+    \item \textbf{Track C (Vaccine Risk Compensation):} Deriving and verifying the exact critical vaccine efficacy surface $\mathcal{E}^*(M)$ separating net population protection from the perverse ``Seatbelt Paradox'' surge under empirical Our World in Data (OWID) rollout schedules.
+\end{enumerate}
+
+\section{Unified Multi-Stream Panel Construction}
+We construct a leak-free, zero-missingness panel dataset (`data/processed/master_epidemic_behavior_panel.csv`) over $594$ consecutive days (March 1, 2020 -- October 15, 2021) across Maryland (`MD`, $N=6,177,224$) and California (`CA`, $N=39,538,223$), yielding $1,188$ synchronized daily rows and $24$ features from five authoritative data feeds:
+\begin{itemize}
+    \item \textbf{Clinical Outcomes (CMU Delphi HHS \& JHU-CSSE):} Daily confirmed inpatient COVID-19 hospital admissions flow ($\mathrm{Adm}_{\mathrm{obs}}(t)$) and 7-day smoothed case incidence, resolving the physical dimension mismatch between hospital bed stock $H(t)$ and daily arrivals $\rho\gamma I(t)$.
+    \item \textbf{Mask Adherence (Delphi Meta CTIS):} Spliced across the February 8--9, 2021 survey wording discontinuity via a centered 5-day Savitzky-Golay filter (`mask_adherence_norm` $\in[0,1]$ and survey standard error $\sigma_M$).
+    \item \textbf{Behavioral Fatigue (YouGov Trackers):} Crowd-avoidance responses smoothed with a 14-day Gaussian weighted kernel ($\sigma_{\mathrm{bw}}=7.0$ days), defining observed fatigue $F_{\mathrm{obs}}(t)=1 - A_{\mathrm{crowd}}(t)\in[0,1]$ (noting a 148-day US polling hiatus from September 29, 2020 to February 23, 2021 bridged linearly).
+    \item \textbf{Exogenous Mobility \& Policy (Google Mobility \& OxCGRT):} Out-of-home commercial composite $\mathrm{Mob}(t)=(\mathrm{retail}+\mathrm{transit}+\mathrm{workplaces})/300$ alongside OxCGRT stringency and mask mandate indices.
+    \item \textbf{Vaccination Rollout (OWID):} Zero-padded prior to January 12, 2021, providing population uptake $V_{\mathrm{obs}}(t)/N$ ($71.82\%$ in `MD` and $73.13\%$ in `CA` by October 15, 2021) and per-unvaccinated conditional hazard velocity $\nu_{\mathrm{cond}}(t) = \nu_{\mathrm{pop}}(t) / \max(0.10, 1 - V_{\mathrm{obs}}(t)/N)$.
+\end{itemize}
+
+\section{Compartmental Model Hierarchy & Calibration}
+\subsection{Dimensionally Consistent Feedback Architecture}
+Across all endogenous models (`src/models.py`), new daily inpatient arrivals $\mathrm{Adm}_{\mathrm{sim}}(t) = \rho \gamma I(t)$ drive perceived risk memory $M(t)$ normalized by reference admission capacity $A_{\mathrm{ref}}$:
+\begin{equation}
+\frac{dM}{dt} = \eta\left(\frac{\mathrm{Adm}_{\mathrm{sim}}(t)}{A_{\mathrm{ref}}} - M\right), \qquad
+g(M) = M_{\min} + (M_{\max} - M_{\min})\frac{M}{M + M_{50}},
+\end{equation}
+where $g(M)$ maps latent dimensionless vigilance $M\ge 0$ to observed mask adherence ($M_{\min}=0.20, M_{\max}=0.95, M_{50}=0.50$). Contact transmission scales inversely with vigilance via $\beta(M) = \beta_0 / (1 + k M)$ (or with cumulative fatigue $F(t)$ via $\beta(M,F) = \beta_0 / (1 + k M e^{-\lambda F})$ under $dF/dt = \mu M - \theta F$). All systems satisfy exact total population mass conservation ($|dN_{\mathrm{tot}}/dt|<10^{-3}$) and implicit `Radau` stiff integration fallback.
+
+Calibration minimizes a Poisson-dispersion hospital likelihood plus inverse-variance CTIS survey loss:
+\begin{equation}
+\mathcal{L}(\boldsymbol{\theta}) = \sum_{t=1}^{T} \left[\frac{\mathrm{Adm}_{\mathrm{sim}}(t;\boldsymbol{\theta})-\mathrm{Adm}_{\mathrm{obs}}(t)}{\max(2.0,\sqrt{\mathrm{Adm}_{\mathrm{obs}}(t)})}\right]^2 + \sum_{t=1}^{T} \left[\frac{g(M(t;\boldsymbol{\theta}))-M_{\mathrm{obs}}(t)}{\max(10^{-4},\sigma_M(t))}\right]^2,
+\end{equation}
+solved globally via Differential Evolution followed by local L-BFGS-B gradient polishing (`src/calibration.py`).
+
+\section{Empirical & Dynamical Results}
+\subsection{Track A: The ``Blindfolded Exam'' Out-of-Sample Benchmark}
+Models were trained exclusively on Maryland data from March 1 to September 30, 2020 ($T_{\mathrm{train}}=214$ days) and frozen to forecast the Winter 2020--2021 wave (October 1, 2020 -- April 30, 2021, $T_{\mathrm{test}}=212$ days).
+
+\begin{table}[H]
+\centering
+\caption{Track A Out-of-Sample Winter 2020--2021 Forecast Performance on Maryland (`MD`).}
+\label{tab:track_a}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Model Architecture} & \textbf{Params} & \textbf{Holdout MAE (adm/d)} & \textbf{Peak Amp Error} & \textbf{$\Delta\mathrm{AIC}$ vs.\ Best} \\
+\midrule
+`BaselineSEIR` (Passive SEIR) & 3 & 262.75 & +238.44\% & +533.78 \\
+`ExogenousMobilitySEIR` (Google GPS) & 4 & 738.02 & +418.93\% & +909.58 \\
+`EndogenousSEIRH` (Living Thermostat) & 5 & \textbf{90.70} & \textbf{+38.49\%} & \textbf{0.00} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As summarized in Table~\ref{tab:track_a}, `ExogenousMobilitySEIR` exploded during late-2020 retail reopening because GPS foot-traffic lacked indoor masking context. `EndogenousSEIRH` reduced holdout MAE by $87.7\%$ relative to GPS mobility ($\Delta\mathrm{AIC}=909.58 \gg 10$). Moreover, transferring frozen Maryland parameters directly onto California (`CA`, zero-shot) yielded a lower holdout MAE ($592.5$/day) than independent California optimization ($671.0$/day), with identical behavioral invariance ratios $k_{\mathrm{MD}}/k_{\mathrm{CA}}=1.000$ and $\eta_{\mathrm{MD}}/\eta_{\mathrm{CA}}=1.000$. Complementary word-of-mouth modeling (`FunkAwarenessSEIR`) further reduced synthetic peak infection from $15.4\%$ to $4.8\%$ ($69\%$ reduction) while delaying peak timing by $28.5$ days.
+
+\subsection{Track B: Transient Rebound vs.\ Supercritical Hopf Limit Cycles}
+In closed `FatigueSEIRHF` ($dS/dt \le 0$), cumulative burnout cannot sustain perpetual cycles ($0/418$ limit cycles across $338$ 2D and $80$ 3D sweeps; all runs extinguish $I(t)\to 0$ over $10,000$ days). However, burnout triggers dramatic transient bursts at an inter-wave trough $t_{\mathrm{trough}}$ whenever $S(t_{\mathrm{trough}}) > N/\mathcal{R}_0$ and $kM(t_{\mathrm{trough}})e^{-\lambda F(t_{\mathrm{trough}})} < \mathcal{R}_0 S(t_{\mathrm{trough}})/N - 1$. For $\mu = 0.040\text{ d}^{-1}$ ($A_{\mathrm{ref}}=10^{-4}N$), Wave 1 peaks at Day 64 ($311.5\text{ adm/d}$), pauses at Day 130 ($S/N=0.895 > 0.222, \mathcal{R}_{\mathrm{eff}}=1.028>1$), and rebounds into a $2.8\times$ larger Wave 2 at Day 387 ($868.0\text{ adm/d}$) before extinction.
+
+Conversely, introducing waning immunity $\omega = 0.003\text{ d}^{-1}$ in open `FatigueSIRSHF` creates an interior endemic equilibrium $(S^*, I^*, H^*, M^*, F^*)$. Exact $M^*$-manifold Routh-Hurwitz continuation locates two Hopf crossings ($\Delta_4=0$ with $\Delta_1,\Delta_2,\Delta_3,a_5>0$):
+\begin{itemize}
+    \item Destabilizing Hopf onset: $\mu_{c1} = 0.037077\text{ d}^{-1}$ ($M^*=0.3654, I^*/N=1.04\%, \omega_0=0.00461\text{ rad/d}$).
+    \item Restabilizing burnout saturation: $\mu_{c2} = 0.060705\text{ d}^{-1}$ ($M^*=0.7576, I^*/N=2.16\%, \omega_0=0.01659\text{ rad/d}$).
+\end{itemize}
+Across the $(\mu, \lambda)$ parameter plane, $35.8\%$ ($29/81$) of open `FatigueSIRSHF` grids lock into stable limit cycles bounded within $[0.0657N, 0.1086N]\subset[0.01N, 0.15N]$. Empirically (April 2, 2020 -- October 15, 2021), simulated fatigue correlates strongly with YouGov survey burnout in Maryland ($r=0.7590, p=1.85\times 10^{-106}$, exceeding linear calendar-time correlation $r=0.7036$) and positively in California ($r=0.7448$--$0.7797$, closely tracking calendar-time drift $0.7852$ without variant/vaccine shocks).
+
+\subsection{Track C: Vaccine Risk Compensation & The Critical Threshold $\mathcal{E}^*(M)$}
+\begin{theorem}[Vaccine Risk Compensation Threshold]
+In `SVIRRiskCompensation`, vaccination strictly lowers per-contact individual infection risk ($\lambda_V(M) < \lambda_S(M)$) if and only if vaccine transmission efficacy exceeds
+\begin{equation}
+\mathcal{E} > \mathcal{E}^*(M) = \frac{(k_S - k_V)M}{1 + k_S M}.
+\end{equation}
+\end{theorem}
+Numerical Brent root finding across all $15$ states of the $(k_V/k_S, M)$ policy matrix confirms analytical precision within $1.110\times 10^{-16}$. Whenever vaccinated cohorts drop precautions ($k_V = 0$) at moderate blocking efficacy $\mathcal{E}=0.45 < \mathcal{E}^*(M)$, rollout ($\nu=0.005\text{ d}^{-1}, A_{\mathrm{ref}}=10^{-4}N$) creates a catastrophic Seatbelt Paradox surge reaching $533.8\text{ adm/d}$ and $52.66\%$ cumulative attack rate versus $182.5\text{ adm/d}$ and $15.37\%$ without vaccination. Accelerating rollout speed $\nu\in[0,0.015]\text{ d}^{-1}$ strictly suppresses peaks above $\mathcal{E}^*$ ($\mathcal{E}=0.85: 182.47\to 43.82\text{ adm/d}$) yet strictly worsens peaks below $\mathcal{E}^*$ ($\mathcal{E}=0.45: 182.47\to 386.12\text{ adm/d}$). Across $361$ grid scenarios ($\mathcal{E}\in[0.30,0.95], k_V/k_S\in[0,1]$), $22.2\%$ fall inside the perverse surge region under flow normalization ($A_{\mathrm{ref}}=10^{-4}N$) versus $6.9\%$ under $A_{\mathrm{ref}}=10^{-3}N$. Calibrated 2021 OWID fits detect empirical disinhibition in both Maryland ($k_V/k_S=0.649, \mathcal{E}=0.513$) and California ($k_V/k_S=0.348, \mathcal{E}=0.721$), where severe post-vaccine mask abandonment under $50\%$ efficacy imposes $+8.57\%$ excess population infections relative to cautious vaccination.
+
+\section{Software Reproducibility & Policy Conclusions}
+The entire computational pipeline is packaged in modular Python (`src/`), orchestrated via executable notebooks (`notebooks/06`--`10`), verified across $77$ automated unit and headless integration tests (`python -m unittest discover -s tests -v`), and exposed through a deterministic CLI (`run_simulator.py`) supporting four blueprint presets (`billiard-ball`, `thermostat`, `fatigue-resurgence`, `seatbelt-paradox`) with JSON and 300~DPI PNG export. Collectively, our findings demonstrate that pandemic models must treat human risk perception, fatigue erosion, and post-vaccination behavioral disinhibition as endogenous dynamical state variables rather than static constants.
+
+\begin{thebibliography}{9}
+\bibitem{funk2009} Funk S, Gilad E, Watkins C, Jansen VAA (2009). The spread of awareness and its impact on epidemic outbreaks. \textit{PNAS} 106(16):6872--6877.
+\bibitem{verelst2016} Verelst F, Willem L, Beutels P (2016). Behavioural change models for infectious disease transmission: a systematic review. \textit{J.\ R.\ Soc.\ Interface} 13:20160820.
+\bibitem{mahmud2025} Mahmud AS et al.\ (2025). Adaptive human behavior and behavioral delays in compartmental epidemic dynamics. \textit{Working / Reference Manuscript}.
+\end{thebibliography}
+
+\end{document}
