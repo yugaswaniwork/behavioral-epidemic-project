@@ -1,0 +1,661 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=0.90in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{setspace}
+\usepackage{enumitem}
+\usepackage{imakeidx}
+\usepackage[hidelinks]{hyperref}
+
+\makeindex[columns=2,title=Subject Index]
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{3.5pt}
+\setlength{\parindent}{1.4em}
+\setstretch{1.12}
+
+\newtheorem{theorem}{Theorem}
+
+\title{\textbf{Endogenous Risk Feedback, Behavioral Fatigue, and Post-Vaccination Disinhibition in Compartmental Epidemic Models: Theory and Empirical Evidence from Two US States}}
+
+\author{
+Yug Aswani\thanks{Corresponding author. Email: \texttt{[corresponding.author@institution.edu]}. ORCID: \texttt{[0000-0000-0000-0000]}.} \\
+\small Department of Mathematics and Statistics, \texttt{[Institution Name]} \\
+\small Research Advisement: Dr.\ Sergey Lapin \\
+\small Repository: \url{https://github.com/yugaswaniwork/behavioral-epidemic-project} \\
+\small Archive: \texttt{[Zenodo DOI upon release]}
+}
+
+\date{December 21, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent\hrulefill
+
+\medskip
+\noindent Classical compartmental epidemic models hold human contact rates constant unless an outside intervention or mobility schedule alters them. In practice, people reduce contacts when hospital admissions rise, lose vigilance as prolonged risk drags on, and sometimes relax precautions after getting vaccinated. We examine all three mechanisms inside one reproducible differential-equation framework tied to a harmonized daily panel of 1,188 state-day records covering Maryland ($N = 6{,}177{,}224$) and California ($N = 39{,}538{,}223$) from March 1, 2020 to October 15, 2021. Five public repositories are merged with no missing values: CMU Delphi COVIDcast (HHS hospital admissions, JHU-CSSE cases, and Meta CTIS mask surveys), YouGov crowd-avoidance microdata, Google Community Mobility, OxCGRT policy indices, and Our World in Data (OWID) vaccination records.
+
+In an out-of-sample forecast of the Winter 2020-2021 Maryland hospital surge (October 1, 2020 to April 30, 2021) using frozen March-to-September 2020 parameters, our original survey-weighted calibration of an endogenous severity-memory model (\texttt{EndogenousSEIRH}) cuts holdout mean absolute error (MAE) from 738.02 admissions/day under Google mobility forcing (\texttt{ExogenousMobilitySEIR}) to 90.70/day ($\Delta\mathrm{AICc} = 909.58$), yet a post-mortem audit reveals that extreme inverse-variance survey weights ($\sim 2 \times 10^6:1$) and scale compression ($A_{\mathrm{ref}} = 10^{-3}N$) pushed behavioral parameters to their upper bounds in both states. Re-running calibration with variance-normalized weighting and flow-calibrated scaling ($A_{\mathrm{ref}} = 10^{-4}N$) yields interior Maryland estimates ($\beta_0 = 0.4372$, 95\% CI [0.1803, 0.6941]; $k = 33.15$, [8.34, 57.96]; $\eta = 0.0804$, [0.0242, 0.1365]) and drops training MAE from 194.97 to 9.49/day ($R^2 = 0.696$). On the winter holdout, exogenous mobility still diverges badly (MAE 456.90/day), while endogenous feedback (101.05/day) and passive SEIR (87.68/day) perform comparably, and the cross-state ratio shifts from an artifactual $k_{\mathrm{MD}}/k_{\mathrm{CA}} = 1.000$ to 4.35. Adding cumulative behavioral fatigue separates transient rebounds under permanent immunity (\texttt{FatigueSEIRHF}; 0/418 perpetual cycles, yet a 2.8-fold secondary wave at $\mu = 0.040\ \mathrm{d}^{-1}$) from supercritical Hopf limit cycles under waning immunity (\texttt{FatigueSIRSHF}; $\mu_{c1} = 0.037077\ \mathrm{d}^{-1}$, $\mu_{c2} = 0.060705\ \mathrm{d}^{-1}$, 29/81 swept grid points oscillating). Sensitivity tests across $\gamma \in [0.08, 0.12]$, $\omega \in [0.002, 0.005]$, and $A_{\mathrm{ref}} \in [0.5, 2.0]\times 10^{-4}N$ preserve both Hopf crossings in all 7 perturbations. Simulated fatigue aligns with YouGov crowd-avoidance trends in Maryland ($r = 0.7590$, $p = 1.85\times 10^{-106}$, above linear time drift at 0.7036) and tracks California positively ($r = 0.7448$ to 0.7797, close to drift at 0.7852). Finally, an SVIR model with differential risk sensitivity proves the exact transmission-efficacy boundary $\mathcal{E}^*(M) = (k_S - k_V)M/(1 + k_S M)$ to $1.110\times 10^{-16}$ against numerical root finding. Below $\mathcal{E}^*(M)$, faster rollout strictly increases peak admissions, creating a perverse surge zone over 22.2\% of the tested plane at $A_{\mathrm{ref}} = 10^{-4}N$ (6.9\% at $10^{-3}N$). Under 2021 OWID rollout schedules, pairing leaky efficacy ($\mathcal{E} = 0.50$) with severe post-vaccine mask abandonment ($k_V/k_S = 0.05$) adds 8.57\% of the state population in excess infections in both states, while converged 7-parameter fits highlight the collinearity limits of single-strain models across the Delta wave. All code, figures, and 77 automated tests pass reproducibly.
+
+\medskip
+\noindent\textbf{Keywords:} behavioral epidemiology; compartmental ODE models; endogenous risk feedback; behavioral fatigue; Hopf bifurcation; vaccine risk compensation; parameter identifiability.
+
+\noindent\hrulefill
+\end{abstract}
+
+\tableofcontents
+\clearpage
+
+\section{Introduction}
+Epidemic models have to account for both biology and behavior. Classical Kermack-McKendrick equations \cite{kermack1927} treat people as passive particles with a constant transmission rate $\beta_0$ from the first case until herd immunity slows spread. During COVID-19, populations moved far earlier than depletion models predicted. Families skipped gatherings, shifted to remote work, and wore masks as hospital admissions rose. When admissions fell, precautions loosened again, setting up later waves.
+
+Modeling teams generally handled shifting behavior in one of two ways. One route feeds smartphone movement data, such as Google Community Mobility, directly into a time-varying transmission rate. That matches early lockdowns reasonably well because staying home and avoiding exposure happened at the same time. Once stores and offices reopened while indoor masking stayed common, GPS movement stopped tracking unprotected contact. A second route treats caution as an internal state variable linked back to the epidemic itself \cite{funk2009,funk2010,fenichel2011,mahmud2025}.
+
+Within endogenous behavioral modeling, three questions are often mixed together. Does linking contact reduction to hospital admissions actually beat static SEIR and phone mobility on an unseen epidemic wave, once multi-stream calibration weights are properly balanced? When behavioral fatigue erodes caution over time, does it create finite rebound waves that eventually die out, or self-sustaining periodic limit cycles? And when vaccinated individuals relax precautions faster than unvaccinated ones, where is the exact boundary separating a protective vaccine rollout from one that backfires?
+
+This paper works through all three questions using one harmonized dataset and a single tested Python codebase. We also keep the numerical failures in plain view. An honest audit of our initial Track A calibration exposed a severe weighting imbalance and boundary saturation; fixing both changed several quantitative conclusions and clarified what closed feedback models can and cannot forecast. The paper finishes with a glossary of symbols and a full subject index to keep the notation easy to track across tracks.
+
+\section{Background and Related Work}
+Deterministic compartmental modeling dates to Kermack and McKendrick \cite{kermack1927}, with modern syntheses in Keeling and Rohani \cite{keeling2008}, Vynnycky and White \cite{vynnycky2010}, and Ledder \cite{ledder2023}. The basic reproduction number $\mathcal{R}_0$, along with its practical estimation caveats, is reviewed in Heffernan, Smith, and Wahl \cite{heffernan2005}.
+
+Feedback between infection and behavior has a steady line of theory behind it. Funk, Gilad, Watkins, and Jansen \cite{funk2009} coupled awareness diffusion directly to disease spread, showing that faster awareness can lower peaks and shift thresholds. Funk, Salath\'e, and Jansen \cite{funk2010} later sorted behavioral models by information source (global versus local) and behavioral mechanism (contacts, vaccination, or mobility). Fenichel et al.\ \cite{fenichel2011} derived adaptive distancing from economic utility optimization, proving that rational choices alone can create multiple waves.
+
+Reviews soon pointed out a recurring weakness: clean theory rarely met real behavioral data. Verelst, Willem, and Beutels \cite{verelst2016} reviewed papers from 2010 to 2015 and found heavy reliance on assumed parameters, few head-to-head tests across competing behavioral rules, and scarce survey validation. Bedson et al.\ \cite{bedson2021} pushed for closer ties between mathematical models and empirical social indicators. More recently, Ryan et al.\ \cite{ryan2024} embedded Health Belief Model terms into an ODE system, and Mahmud, Eshun, Espinoza, and Kadelka \cite{mahmud2025} showed that adaptive behavior combined with reporting delays produces recurring epidemic waves autonomously.
+
+Vaccine rollouts introduce a related effect known as risk compensation, widely studied since Peltzman's work on seat-belt laws \cite{peltzman1975}. If a vaccine blocks infection by a fraction $\mathcal{E} \in [0, 1]$ while lowering a vaccinated person's caution, the net change in exposure depends on which effect wins. While this tension is often described qualitatively, linking an exact crossover condition directly to real vaccination schedules and mask surveys remains less common.
+
+We build on that literature in four ways: constructing a zero-missingness panel across Maryland and California; comparing static, mobility-forced, and endogenous models on a strict chronological holdout under both legacy and variance-normalized calibration with confidence intervals \cite{burnham2002}; separating closed transient fatigue waves from exact 5D Routh-Hurwitz Hopf cycles with YouGov comparisons and parameter sensitivity checks; and verifying an exact vaccine safety threshold against numerical root finding and 2021 OWID data.
+
+\section{Data and Empirical Panel Construction}\index{master panel}\index{Maryland}\index{California}
+Every empirical test uses a single panel file (\texttt{data/processed/master\_epidemic\_behavior\_panel.csv}) covering 594 consecutive days from March 1, 2020 through October 15, 2021 for Maryland (MD, FIPS 24, $N = 6{,}177{,}224$) and California (CA, FIPS 06, $N = 39{,}538{,}223$). The Cartesian scaffold holds 1,188 state-day rows and 24 columns, with no missing values and no duplicate keys.
+
+Five public repositories were downloaded via \texttt{src/data\_ingestion.py}, cached under \texttt{data/raw/}, and harmonized in \texttt{src/preprocessing.py}:
+\begin{enumerate}[leftmargin=1.6em]
+    \item \textbf{Clinical admissions and cases (CMU Delphi COVIDcast, HHS TeleTracking, JHU-CSSE):}\index{hospital admissions} Daily confirmed inpatient COVID-19 admissions give the observed flow target $\mathrm{Adm}_{\mathrm{obs}}(t)$, matching the units (persons/day) of the modeled arrival flow $\rho\gamma I(t)$ instead of mixing bed occupancy with daily arrivals. Because national HHS reporting started on July 14, 2020, earlier Spring 2020 admissions are backcast from JHU-CSSE 7-day smoothed case incidence using the empirical July hospitalization-to-case ratio ($\sim$7.7\%). Peaks occur on December 21, 2020 in Maryland (278.0/day; training peak 116.0 on July 31, 2020) and January 4, 2021 in California (2,580.0/day; training peak 885.0 on July 27, 2020).
+    \item \textbf{Mask adherence (CMU Delphi Meta CTIS):}\index{Delphi CTIS}\index{mask adherence} Weighted mask-wearing shares supply $M_{\mathrm{obs}}(t) \in [0, 1]$ and survey standard errors $\sigma_M(t)$. When CTIS switched estimators on February 8 to 9, 2021 (from \texttt{smoothed\_wwearing\_mask} to \texttt{smoothed\_wwearing\_mask\_7d}), a 3-day bridge over February 8 to 10 kept the series continuous, with maximum single-day steps of 0.336\% (MD) and 0.232\% (CA). Pre-CTIS values in early 2020 are spliced from 14-day smoothed YouGov masking responses (\texttt{i12\_health\_1}).
+    \item \textbf{Behavioral fatigue (YouGov COVID-19 Behaviour Tracker):}\index{YouGov}\index{behavioral fatigue} Crowd-avoidance answers (\texttt{i12\_health\_6}) are sparse at the state level (Maryland has 523 respondents over 143 dates). We compute a weighted 14-day Gaussian kernel mean with bandwidth $\sigma_{\mathrm{bw}} = 7.0$ days,
+    \begin{equation}
+    A_{\mathrm{crowd}}(s, t) = \frac{\sum_{i : |t - t_i| \le 14} w_i \, y_i \, K(t - t_i)}{\sum_{i : |t - t_i| \le 14} w_i \, K(t - t_i)}, \qquad K(u) = \exp\!\left(-\frac{u^2}{2\sigma_{\mathrm{bw}}^2}\right),
+    \label{eq:yougov}
+    \end{equation}
+    and set $F_{\mathrm{obs}}(t) = 1 - A_{\mathrm{crowd}}(t) \in [0, 1]$. National US YouGov polling paused for 148 days from September 29, 2020 to February 23, 2021; that gap is linearly bridged in the panel and shaded on validation plots.
+    \item \textbf{Mobility and policy context (Google Community Mobility, OxCGRT):}\index{Google Mobility}\index{OxCGRT} Retail/recreation, transit, and workplace percentage changes are combined into a 7-day centered commercial composite, $\mathrm{Mob}(t) = (\text{retail}+\text{transit}+\text{workplaces})/300$, spanning $[-0.5176, +0.0375]$ in MD and $[-0.5300, +0.0275]$ in CA. Subnational OxCGRT indices (\texttt{StringencyIndex\_Average}, \texttt{H6M}, \texttt{C6M}) are joined by date and state.
+    \item \textbf{Vaccination rollout (OWID):}\index{OWID vaccination} Vaccination columns are zero-padded prior to January 12, 2021. By October 15, 2021, $\ge$1-dose coverage reaches 71.82\% in MD (65.18\% fully vaccinated) and 73.13\% in CA (60.15\% fully vaccinated), with unconditional daily per-capita velocity $\nu_{\mathrm{pop}}(t) = (\text{daily\_vaccinations}/2)/N$.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Summary of the harmonized daily empirical panel (\texttt{master\_epidemic\_behavior\_panel.csv}; 1,188 rows, 24 columns, March 1, 2020 to October 15, 2021, zero missing entries).}
+\label{tab:panel}
+\footnotesize
+\begin{tabular}{@{}llllp{4.6cm}@{}}
+\toprule
+\textbf{Source} & \textbf{Raw File} & \textbf{Key Variables} & \textbf{Observed Range} & \textbf{Harmonization Step} \\
+\midrule
+HHS / JHU-CSSE & \texttt{delphi\_signals.csv} & $\mathrm{Adm}_{\mathrm{obs}}$, cases & MD: 0-278/d; CA: 0-2,580/d & Flow match; pre-July 2020 backcast ($\sim$7.7\%) \\
+Delphi CTIS & \texttt{delphi\_signals.csv} & $M_{\mathrm{obs}}$, $\sigma_M$ & MD: [0.050, 0.973]; CA: [0.050, 0.960] & 3-day bridge Feb 8-10, 2021 ($\le$0.34\% step) \\
+YouGov & \texttt{yougov\_united\_states.csv} & $A_{\mathrm{crowd}}$, $F_{\mathrm{obs}}$ & MD: [0.228, 0.800]; CA: [0.239, 0.750] & 14-day Gaussian kernel; 148-d hiatus bridged \\
+Google Mob. & \texttt{google\_mobility\_md\_ca.csv} & $\mathrm{Mob}(t)$ & MD: [-0.518, 0.038]; CA: [-0.530, 0.028] & 7-day 3-sector commercial composite \\
+OxCGRT & \texttt{oxcgrt\_subnational\_us.csv} & Stringency, H6M, C6M & Stringency [8.33, 93.52] & Subnational alignment on \texttt{(date, state\_code)} \\
+OWID & \texttt{owid\_us\_state\_vaccinations.csv} & $V_{\mathrm{obs}}/N$, $\nu_{\mathrm{pop}}$ & MD: 71.82\%; CA: 73.13\% & Zero-padded pre-Jan 12, 2021; conditional $\nu$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Models, Calibration, and Numerical Methods}
+Seven compartmental ODE systems live in \texttt{src/models.py} with vectorized 2D right-hand sides, non-negative admission outputs, population conservation checks, and automatic fallback from explicit \texttt{RK45} to implicit \texttt{Radau} integration when trajectories turn stiff. Table~\ref{tab:models} summarizes the model family.
+
+\begin{table}[H]
+\centering
+\caption{Compartmental ODE systems in \texttt{src/models.py}. Defaults: $\gamma = 0.10\ \mathrm{d}^{-1}$, $\sigma = 0.20\ \mathrm{d}^{-1}$, $\delta = 0.10\ \mathrm{d}^{-1}$. Starred defaults are overridden to flow-calibrated $A_{\mathrm{ref}} = 10^{-4}N$ in the rebalanced Track A, Track B, and Track C analyses.}
+\label{tab:models}
+\footnotesize
+\begin{tabular}{@{}llllp{4.3cm}@{}}
+\toprule
+\textbf{Class Name} & \textbf{States} & \textbf{Fitted Params} & \textbf{Default $A_{\mathrm{ref}}$} & \textbf{Transmission Rule} \\
+\midrule
+\texttt{BaselineSEIR} & $[S, E, I, R]$ & $\beta_0, \rho, I_0$ (3) & n/a & Constant $\beta_0$ \\
+\texttt{ExogenousMobilitySEIR} & $[S, E, I, R]$ & $\beta_0, \alpha, \rho, I_0$ (4) & n/a & $\beta_0 \max(0.05, 1 + \alpha\,\mathrm{Mob}(t))$ \\
+\texttt{EndogenousSEIRH} & $[S, E, I, H, R, M]$ & $\beta_0, k, \eta, \rho, I_0$ (5) & $10^{-3}N$* & $\beta_0/(1 + kM)$ from admissions flow \\
+\texttt{FatigueSEIRHF} & $[S, E, I, H, R, M, F]$ & 8 params & $10^{-3}N$* & $\beta_0/(1 + kMe^{-\lambda F})$, closed $dS\le 0$ \\
+\texttt{FatigueSIRSHF} & $[S, I, H, R, M, F]$ & 8 or 9 params & $10^{-4}N$ & $\beta_0/(1 + kMe^{-\lambda F})$, waning $\omega R$ \\
+\texttt{SVIRRiskCompensation} & $[S, V, I, R, M]$ & 5 or 7 params & $10^{-3}N$* & $\beta_S = \beta_0/(1+k_SM)$, $\beta_V = (1-\mathcal{E})\beta_0/(1+k_VM)$ \\
+\texttt{FunkAwarenessSEIR} & $[S_U, S_A, I_U, I_A, R]$ & Synthetic / 3 & n/a & Awareness spread ($\alpha, \rho_A$), decay $\mu_A$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Track A: Static, Mobility-Forced, and Endogenous Models}\index{EndogenousSEIRH}\index{ExogenousMobilitySEIR}\index{BaselineSEIR}
+All Track A models define daily hospital arrivals as $\mathrm{Adm}_{\mathrm{sim}}(t) = \rho\gamma I(t)$. The passive baseline uses constant $\beta_{\mathrm{eff}}(t) = \beta_0$; the exogenous mobility comparator sets
+\begin{equation}
+\beta_{\mathrm{eff}}(t) = \beta_0 \max\!\big(0.05,\, 1 + \alpha\,\mathrm{Mob}(t)\big).
+\label{eq:exo}
+\end{equation}
+In \texttt{EndogenousSEIRH}, occupied hospital beds $H$ (stock) stay separate from daily arrivals $\mathrm{Adm}_{\mathrm{sim}}$ (flow), and perceived risk memory $M(t) \ge 0$ relaxes at rate $\eta$ toward scaled admissions:
+\begin{align}
+\beta_{\mathrm{eff}}(M) &= \frac{\beta_0}{1 + kM}, \qquad \mathrm{Adm}_{\mathrm{sim}}(t) = \rho\gamma I(t), \nonumber\\
+\frac{dS}{dt} &= -\beta_{\mathrm{eff}}(M)\frac{SI}{N}, \qquad \frac{dE}{dt} = \beta_{\mathrm{eff}}(M)\frac{SI}{N} - \sigma E, \qquad \frac{dI}{dt} = \sigma E - \gamma I, \label{eq:seirh}\\
+\frac{dH}{dt} &= \mathrm{Adm}_{\mathrm{sim}}(t) - \delta H, \qquad \frac{dR}{dt} = (1-\rho)\gamma I + \delta H, \qquad \frac{dM}{dt} = \eta\!\left(\frac{\mathrm{Adm}_{\mathrm{sim}}(t)}{A_{\mathrm{ref}}} - M\right). \nonumber
+\end{align}
+Exact population conservation holds ($d(S+E+I+H+R)/dt \equiv 0$, checked numerically to $< 10^{-10}$ persons). Latent risk $M \in [0, \infty)$ maps onto survey mask adherence through a monotone Hill link\index{Hill observation link}:
+\begin{equation}
+g(M) = M_{\min} + (M_{\max} - M_{\min})\frac{M}{M + M_{50}},
+\label{eq:hill}
+\end{equation}
+with $M_{\min} = 0.20$, $M_{\max} = 0.95$, and $M_{50} = 0.50$.
+
+\subsection{Dynamic Awareness Baseline (Funk et al., 2009)}\index{Funk awareness model}
+Following Funk et al.\ \cite{funk2009}, \texttt{FunkAwarenessSEIR} splits susceptibles and infectives into unaware and aware cohorts, with $I = I_U + I_A$, $A = S_A + I_A$, and $q = 1 - \sigma_A$:
+\begin{align}
+\frac{dS_U}{dt} &= -\beta_0\frac{S_U I}{N} - \alpha\frac{S_U I}{N} - \rho_A\frac{S_U A}{N} + \mu_A S_A, \qquad
+\frac{dS_A}{dt} = -q\beta_0\frac{S_A I}{N} + \alpha\frac{S_U I}{N} + \rho_A\frac{S_U A}{N} - \mu_A S_A, \nonumber\\
+\frac{dI_U}{dt} &= \beta_0\frac{S_U I}{N} - \alpha\frac{I_U I}{N} - \gamma I_U + \mu_A I_A, \qquad
+\frac{dI_A}{dt} = q\beta_0\frac{S_A I}{N} + \alpha\frac{I_U I}{N} - \gamma I_A - \mu_A I_A, \label{eq:funk}\\
+\frac{dR}{dt} &= \gamma(I_U + I_A). \nonumber
+\end{align}
+
+\subsection{Track B: Behavioral Fatigue and Waning Immunity}\index{FatigueSEIRHF}\index{FatigueSIRSHF}\index{Hopf bifurcation}\index{Routh-Hurwitz criterion}
+Cumulative fatigue $F(t) \ge 0$ builds in proportion to perceived risk $M$ at rate $\mu$, recovers at rate $\theta$, and discounts vigilance exponentially through $\lambda \ge 0$:
+\begin{equation}
+\beta_{\mathrm{eff}}(M, F) = \frac{\beta_0}{1 + kMe^{-\lambda F}}, \qquad \frac{dF}{dt} = \mu M - \theta F, \qquad \frac{dM}{dt} = \eta\!\left(\frac{\rho\gamma I}{A_{\mathrm{ref}}} - M\right).
+\label{eq:fatigue}
+\end{equation}
+In closed \texttt{FatigueSEIRHF}, $dS/dt \le 0$ ensures eventual extinction, though a secondary rebound wave starts at any inter-wave trough $t_{\mathrm{trough}}$ satisfying
+\begin{equation}
+\frac{S(t_{\mathrm{trough}})}{N} > \frac{1}{\mathcal{R}_0} \quad\text{and}\quad kM(t_{\mathrm{trough}})e^{-\lambda F(t_{\mathrm{trough}})} < \mathcal{R}_0\frac{S(t_{\mathrm{trough}})}{N} - 1, \qquad \mathcal{R}_0 = \frac{\beta_0}{\gamma}.
+\label{eq:rebound}
+\end{equation}
+To allow true periodic orbits, \texttt{FatigueSIRSHF} drops the fast latent class $E$ and adds waning immunity $\omega R$:
+\begin{align}
+\frac{dS}{dt} &= -\beta_{\mathrm{eff}}(M, F)\frac{SI}{N} + \omega R, \qquad
+\frac{dI}{dt} = \beta_{\mathrm{eff}}(M, F)\frac{SI}{N} - \gamma I, \nonumber\\
+\frac{dH}{dt} &= \rho\gamma I - \delta H, \qquad
+\frac{dR}{dt} = (1-\rho)\gamma I + \delta H - \omega R. \label{eq:sirs}
+\end{align}
+Because $S + I + H + R = N$, the independent state has five dimensions $(S, I, H, M, F)$. Endemic equilibria are computed via a cancellation-free solver along the $M^*$ manifold in \texttt{src/analysis.py}, avoiding branch jumps across saddle-node folds. The exact $5\times 5$ Jacobian (verified against central finite differences on all 25 entries at \texttt{rtol=1e-5, atol=1e-6}) yields the Routh-Hurwitz determinants $\Delta_1, \ldots, \Delta_4$; supercritical Hopf bifurcations occur where $\Delta_4(\mu) = 0$ with $\Delta_1, \Delta_2, \Delta_3, a_5 > 0$, giving imaginary eigenvalues $\pm i\omega_0$ and linear period $T = 2\pi/\omega_0$.
+
+\subsection{Track C: Vaccine Risk Compensation and Critical Efficacy Theorem}\index{SVIRRiskCompensation}\index{risk compensation}\index{Seatbelt Paradox}
+The \texttt{SVIRRiskCompensation} system separates unvaccinated ($k_S$) and vaccinated ($k_V \le k_S$) risk sensitivity alongside transmission-blocking efficacy $\mathcal{E} \in [0, 1]$:
+\begin{align}
+\frac{dS}{dt} &= -\beta_S(M)\frac{SI}{N} - \nu(t)S, \qquad
+\frac{dV}{dt} = \nu(t)S - \beta_V(M)\frac{VI}{N}, \nonumber\\
+\frac{dI}{dt} &= \frac{(\beta_S(M)S + \beta_V(M)V)I}{N} - \gamma I, \qquad
+\frac{dR}{dt} = \gamma I, \qquad
+\frac{dM}{dt} = \eta\!\left(\frac{\rho\gamma I}{A_{\mathrm{ref}}} - M\right), \label{eq:svir}
+\end{align}
+where $\beta_S(M) = \beta_0/(1+k_SM)$ and $\beta_V(M) = (1-\mathcal{E})\beta_0/(1+k_VM)$.
+
+\begin{theorem}[Vaccine Risk Compensation Threshold]
+For any $M \ge 0$, $\beta_0 > 0$, and $k_S \ge k_V \ge 0$ in Eq.~\eqref{eq:svir}, vaccination strictly lowers per-contact individual infection hazard ($\beta_V(M) < \beta_S(M)$) if and only if
+\begin{equation}
+\mathcal{E} > \mathcal{E}^*(M) = \frac{(k_S - k_V)M}{1 + k_S M}.
+\label{eq:estar}
+\end{equation}
+\end{theorem}
+\begin{proof}
+Divide $(1-\mathcal{E})\beta_0/(1+k_VM) < \beta_0/(1+k_SM)$ by $\beta_0 > 0$ and multiply by $(1+k_VM)(1+k_SM) > 0$. Rearranging gives $1 - \mathcal{E} < (1+k_VM)/(1+k_SM)$, hence $\mathcal{E} > 1 - (1+k_VM)/(1+k_SM) = (k_S - k_V)M/(1+k_SM)$. Equality vanishes if $k_V = k_S$ or $M = 0$, and approaches $1 - k_V/k_S$ as $M \to \infty$.
+\end{proof}
+
+When driving Eq.~\eqref{eq:svir} with OWID vaccination data (January 12 to October 15, 2021; 277 days), we convert unconditional population velocity $\nu_{\mathrm{pop}}(t)$ into a conditional per-unvaccinated hazard using a $C^1$ \texttt{PchipInterpolator}:
+\begin{equation}
+\nu_{\mathrm{cond}}(t) = \frac{\nu_{\mathrm{pop}}(t)}{\max(0.10,\, 1 - V_{\mathrm{obs}}(t)/N)}.
+\label{eq:nucond}
+\end{equation}
+
+\subsection{Calibration Objectives, Uncertainty Intervals, and Model Selection}\index{AICc}\index{BIC}\index{Differential Evolution}\index{L-BFGS-B}\index{Gauss-Newton CI}
+Our codebase provides two complementary calibration objectives, allowing us to diagnose directly how stream weighting affects parameter identification:
+\begin{enumerate}[leftmargin=1.6em]
+    \item \textbf{Legacy precision-weighted loss (\texttt{src/calibration.py}):}
+    \begin{equation}
+    \mathcal{L}_{\mathrm{legacy}}(\boldsymbol{\theta}) = \sum_{t=1}^{T}\left[\frac{\mathrm{Adm}_{\mathrm{sim}}-\mathrm{Adm}_{\mathrm{obs}}}{\max(2,\sqrt{\max(0,\mathrm{Adm}_{\mathrm{obs}})})}\right]^2 + w_M \sum_{t=1}^{T}\left[\frac{g(M)-\mathrm{M}_{\mathrm{obs}}}{\max(10^{-4},\sigma_M)}\right]^2,
+    \label{eq:loss_legacy}
+    \end{equation}
+    with $w_M = 1.0$. Because typical CTIS standard errors ($\sigma_M \approx 0.005$) yield $1/\sigma_M^2 \approx 40{,}000$ while Poisson admission weights give $1/\sigma_{\mathrm{Adm}}^2 \approx 0.02$, this objective weights mask residuals roughly $2\times 10^6$ times heavier than hospital admissions.
+    \item \textbf{Variance-normalized balanced loss (\texttt{scripts/rerun\_journal\_calibration.py}):}
+    \begin{equation}
+    \mathcal{L}_{\mathrm{bal}}(\boldsymbol{\theta}) = \frac{1}{T}\sum_{t=1}^{T}\left(\frac{\mathrm{Adm}_{\mathrm{sim}}-\mathrm{Adm}_{\mathrm{obs}}}{\mathrm{SD}(\mathrm{Adm}_{\mathrm{obs}})}\right)^2 + \frac{1}{T}\sum_{t=1}^{T}\left(\frac{g(M)-M_{\mathrm{obs}}}{\mathrm{SD}(M_{\mathrm{obs}})}\right)^2,
+    \label{eq:loss_bal}
+    \end{equation}
+    paired with flow-calibrated $A_{\mathrm{ref}} = 10^{-4}N$ and wider parameter bounds ($\beta_0 \in [0.15, 0.80]$, $k \in [0.5, 100]$, $\eta \in [0.005, 0.25]$, $\rho \in [0.005, 0.08]$, $I_0 \in [1, 200]$ in MD and $[1, 1000]$ in CA). Single-stream comparators (\texttt{BaselineSEIR}, \texttt{ExogenousMobilitySEIR}) minimize the first term only.
+\end{enumerate}
+
+Global optimization uses SciPy \texttt{differential\_evolution} (seed 42, \texttt{best1bin}) followed by local \texttt{L-BFGS-B} polishing. For the rebalanced Track A and converged Track C fits, we approximate parameter standard errors and 95\% Wald confidence intervals via the Gauss-Newton Jacobian covariance $\widehat{\mathrm{Cov}}(\hat{\boldsymbol{\theta}}) = s^2 (J^\top J + \epsilon D)^{-1}$, where $J$ is obtained by central finite differences and clipped to search bounds; we also flag estimates lying within 1\% of any box boundary. Inside the optimization loops for exogenous forcing and SVIR, smooth pre-sampled PCHIP curves are integrated with 4-substep fixed-step RK4 to eliminate adaptive step stalls, and final reported trajectories and scores are always evaluated with the exact \texttt{solve\_ivp} model simulator.
+
+Model comparison uses holdout MAE, RMSE, $R^2$, residual sum of squares (RSS), peak timing error $\Delta t_{\mathrm{peak}}$, absolute peak amplitude error $\Delta A_{\mathrm{peak}}$, BIC $= p\ln T + T\ln(\mathrm{RSS}/T)$, and small-sample corrected AIC \cite{burnham2002}:
+\begin{equation}
+\mathrm{AICc} = 2p + T\ln\!\left(\frac{\mathrm{RSS}}{T}\right) + \frac{2p(p+1)}{T - p - 1}.
+\label{eq:aicc}
+\end{equation}
+
+\section{Results}
+
+\subsection{Dynamic Awareness Benchmark (Funk Model)}
+On a synthetic population ($N = 100{,}000$, $\beta_0 = 0.35\ \mathrm{d}^{-1}$, $\gamma = 0.10\ \mathrm{d}^{-1}$, $\mathcal{R}_0 = 3.5$, $I_0 = 20$, $T = 200$ days), \texttt{FunkAwarenessSEIR} ($\sigma_A = 0.60$, $\alpha = 0.15$, $\mu_A = 0.05$, $\rho_A = 0.05$) cuts peak prevalence by 15.5\% relative to unmitigated SIR and lowers the final attack rate by 5.22 percentage points as awareness peaks at 23.44\% (Table~\ref{tab:funk}, Figure~\ref{fig:funk_traj}). Across the $12\times 12$ plane of $(\alpha, \mu_A)$ in Figure~\ref{fig:funk_phase}, strong suppression requires $\alpha/\beta_0 > 0.4$ and slow forgetting ($\mu_A \le 0.03\ \mathrm{d}^{-1}$). Fast forgetting ($\mu_A \ge 0.10\ \mathrm{d}^{-1}$) restores near-baseline attack rates.
+
+\begin{table}[H]
+\centering
+\caption{Synthetic benchmark for \texttt{FunkAwarenessSEIR} ($N = 100{,}000$, $\mathcal{R}_0 = 3.5$, $T = 200$ d).}
+\label{tab:funk}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Metric} & \textbf{Unmitigated SIR} & \textbf{Baseline SEIR} & \textbf{Funk Awareness} \\
+\midrule
+Peak infection prevalence (\%) & 35.63\% & 23.15\% & 30.12\% \\
+Peak timing (day) & 38.0 & 78.0 & 38.0 \\
+Final attack rate $R(\infty)/N$ (\%) & 96.60\% & 96.59\% & 91.38\% \\
+Peak population awareness (\%) & 0.00\% & 0.00\% & 23.44\% \\
+Relative peak reduction vs.\ SIR & 0.0\% & 35.0\% & 15.5\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{../figures/06_awareness_vs_baseline.png}
+\caption{Comparison of five-compartment \texttt{FunkAwarenessSEIR} trajectories against unmitigated SIR and latent-stage SEIR ($N = 100{,}000$, $\mathcal{R}_0 = 3.5$).}
+\label{fig:funk_traj}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{../figures/06_awareness_2d_phase_diagram.png}
+\caption{Two-dimensional phase diagrams across information transmission rate $\alpha$ and awareness decay rate $\mu_A$ for peak infection prevalence (left) and final attack rate (right).}
+\label{fig:funk_phase}
+\end{figure}
+
+\subsection{Track A: Legacy vs.\ Rebalanced Out-of-Sample Calibration}\index{out-of-sample holdout}\index{loss weighting asymmetry}\index{spatial generalization}
+All Track A models are trained on Maryland observations from March 1 to September 30, 2020 ($T_{\mathrm{train}} = 214$ d) and frozen to forecast October 1, 2020 to April 30, 2021 ($T_{\mathrm{test}} = 212$ d). Table~\ref{tab:tracka_both} puts the original notebook run ($\mathcal{L}_{\mathrm{legacy}}$, $A_{\mathrm{ref}} = 10^{-3}N$) side by side with the rebalanced journal run ($\mathcal{L}_{\mathrm{bal}}$, $A_{\mathrm{ref}} = 10^{-4}N$).
+
+\begin{table}[H]
+\centering
+\caption{Maryland Track A performance comparing legacy precision weighting ($A_{\mathrm{ref}} = 10^{-3}N$) with variance-normalized weighting ($A_{\mathrm{ref}} = 10^{-4}N$).}
+\label{tab:tracka_both}
+\footnotesize
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Run / Model} & \textbf{Train MAE} & \textbf{Hold.\ MAE} & \textbf{Hold.\ AICc} & \textbf{Hold.\ BIC} & $\Delta t_{\mathrm{peak}}$ \textbf{(d)} & $\Delta A_{\mathrm{peak}}$ \textbf{(\%)} \\
+\midrule
+\textit{Legacy ($\mathcal{L}_{\mathrm{legacy}}$, $A_{\mathrm{ref}} = 10^{-3}N$)} & & & & & & \\
+\texttt{BaselineSEIR} (3) & 40.61 & 262.75 & 2,493.28 & 2,503.23 & 22.0 & 238.44\% \\
+\texttt{ExogenousMobilitySEIR} (4) & 37.04 & 738.02 & 2,869.08 & 2,882.31 & 41.0 & 418.93\% \\
+\texttt{EndogenousSEIRH} (5) & 194.97 & \textbf{90.70} & \textbf{1,959.50} & \textbf{1,975.99} & 81.0 & \textbf{38.49\%} \\
+\midrule
+\textit{Rebalanced ($\mathcal{L}_{\mathrm{bal}}$, $A_{\mathrm{ref}} = 10^{-4}N$)} & & & & & & \\
+\texttt{BaselineSEIR} (3) & 35.11 & \textbf{87.68} & \textbf{1,931.11} & \textbf{1,941.07} & \textbf{5.0} & \textbf{26.36\%} \\
+\texttt{ExogenousMobilitySEIR} (4) & 32.00 & 456.90 & 2,708.76 & 2,721.99 & 120.0 & 305.64\% \\
+\texttt{EndogenousSEIRH} (5) & \textbf{9.49} & 101.05 & 2,032.96 & 2,049.45 & 81.0 & 80.29\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figures~\ref{fig:md_train} and \ref{fig:blindfolded} display the repaired legacy fits (Panel B's y-axis formatting bug and Panel C's legend overlap are both fixed). In that legacy run, \texttt{EndogenousSEIRH} achieved holdout MAE 90.70/day versus 738.02/day for exogenous mobility ($\Delta\mathrm{AICc} = 909.58$) and 262.75/day for passive SEIR ($\Delta\mathrm{AICc} = 533.78$). It did so, however, while over-predicting the spring training peak (MAE 194.97/day) and pinning $k = 50.00$ and $\eta = 0.1500$ to their upper bounds in both Maryland and California (Figure~\ref{fig:residuals}).
+
+Rebalancing the loss and setting $A_{\mathrm{ref}} = 10^{-4}N$ changes the picture in an instructive way (Table~\ref{tab:tracka_ci}, Figure~\ref{fig:tracka_rb}). Four of five Maryland parameters now sit cleanly inside the search box: $\beta_0 = 0.4372$ (95\% CI [0.1803, 0.6941]), $k = 33.15$ ([8.34, 57.96]), $\eta = 0.0804$ ([0.0242, 0.1365]), and $\rho = 0.0186$ ([0.0050, 0.0773]), with only $I_0 = 200.0$ hitting its upper limit. Maryland training admissions MAE collapses from 194.97/day to 9.49/day ($R^2 = 0.696$, versus $-2.332$ for passive SEIR and $-1.881$ for exogenous mobility). Mask adherence under the fixed half-saturation constant $M_{50} = 0.50$ remains under-predicted (training mask MAE 0.432) because observed training admissions ($\sim 50$/day) yield $M \approx 0.08$ at $A_{\mathrm{ref}} = 618$/day, giving $g(0.08) \approx 0.30$ instead of $\sim 0.85$.
+
+On the unseen winter holdout, \texttt{ExogenousMobilitySEIR} still fails decisively (MAE 456.90/day, RMSE 583.62/day, peak error 305.64\%, $\Delta\mathrm{AICc} = 675.80$ worse than \texttt{EndogenousSEIRH}). One surprise worth stating plainly is that the rebalanced 3-parameter \texttt{BaselineSEIR} edges \texttt{EndogenousSEIRH} on holdout MAE (87.68 vs.\ 101.05/day) because a slow constant-$\beta_0 = 0.15\ \mathrm{d}^{-1}$ epidemic seeded with $I_0 = 200$ happens to crest in December 2020 with a single wave, whereas closed \texttt{EndogenousSEIRH} settles onto a flat summer-to-winter plateau ($\sim 56$/day) with no mechanism to rebound in autumn. That observation reinforces the central structural point of Track B: closed severity feedback alone cannot generate a surging winter wave after a quiet summer. Across states, California's rebalanced fit gives $k_{\mathrm{CA}} = 7.63$ (95\% CI [0.50, 20.48]) and $\eta_{\mathrm{CA}} = 0.2500$ (upper bound), overturning the legacy artifactual ratio ($k_{\mathrm{MD}}/k_{\mathrm{CA}} = 1.000 \to 4.35$; $\eta_{\mathrm{MD}}/\eta_{\mathrm{CA}} = 1.000 \to 0.321$). Zero-shot MD-to-CA transfer yields MAE 610.48/day versus 581.53/day for independent CA calibration (AICc 2,913.82 vs.\ 2,847.38).
+
+\begin{table}[H]
+\centering
+\caption{Rebalanced Track A \texttt{EndogenousSEIRH} parameter estimates with Gauss-Newton 95\% confidence intervals ($\mathcal{L}_{\mathrm{bal}}$, $A_{\mathrm{ref}} = 10^{-4}N$). Asterisks denote estimates within 1\% of a search bound.}
+\label{tab:tracka_ci}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Parameter} & \textbf{MD Estimate} & \textbf{MD 95\% CI} & \textbf{CA Estimate} & \textbf{CA 95\% CI} \\
+\midrule
+$\beta_0$ ($\mathrm{d}^{-1}$) & 0.4372 & [0.1803, 0.6941] & 0.2229 & [0.1500, 0.4154] \\
+$k$ (risk sensitivity) & 33.15 & [8.34, 57.96] & 7.63 & [0.50, 20.48] \\
+$\eta$ ($\mathrm{d}^{-1}$) & 0.0804 & [0.0242, 0.1365] & 0.2500* & [0.0050, 0.2500] \\
+$\rho$ (hosp.\ fraction) & 0.0186 & [0.0050, 0.0773] & 0.0800* & [0.0050, 0.0800] \\
+$I_0$ (seed infections) & 200.0* & [1.0, 200.0] & 1,000.0* & [1.0, 1,000.0] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.76\textwidth]{../figures/08_md_in_sample_fits.png}
+\caption{Repaired legacy Maryland training fits (March 1 to September 30, 2020) in monochrome journal style: admissions (Panel A), Hill-linked mask adherence with corrected y-axis ticks in $[0, 1]$ (Panel B), and implied transmission rates $\beta(t)$ (Panel C).}
+\label{fig:md_train}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{../figures/08_blindfolded_exam_forecasts.png}
+\caption{Repaired legacy Winter 2020-2021 holdout forecast on Maryland with Panel C legend positioned cleanly clear of the 419\% bar label.}
+\label{fig:blindfolded}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{../figures/08_calibration_residuals.png}
+\caption{Holdout residual diagnostics for the legacy Maryland benchmark: residual time series (A), dispersion histograms and KDEs (B), cumulative absolute error (C), and observed-versus-predicted parity (D).}
+\label{fig:residuals}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{../figures/journal_track_a_rebalanced.png}
+\caption{Rebalanced Track A calibration and holdout ($A_{\mathrm{ref}} = 10^{-4}N$, variance-normalized loss). Panel A: Maryland admissions with 90\% parameter uncertainty band (Endogenous Train MAE 9.49/d, Holdout MAE 101.05/d). Panel B: fixed-$M_{50}$ mask adherence under-prediction (MAE 0.432). Panel C: California zero-shot transfer vs.\ independent fit. Panel D: holdout MAE comparison.}
+\label{fig:tracka_rb}
+\end{figure}
+
+\subsection{Track B: Fatigue Rebounds, Hopf Limit Cycles, Sensitivity, and YouGov Alignment}\index{limit cycle}\index{transient rebound}
+Under $A_{\mathrm{ref}} = 10^{-4}N$, closed \texttt{FatigueSEIRHF} ($\beta_0 = 0.45$, $\gamma = 0.10$, $\sigma = 0.20$, $\rho = 0.035$, $\delta = 0.10$, $k = 25.0$, $\eta = 0.02$, $\theta = 0.01$, $\lambda = 1.5$, $I_0 = 200$) produces strong secondary rebounds yet always extinguishes (Table~\ref{tab:closed_fatigue}, Figure~\ref{fig:closed_waves}). At $\mu = 0.040\ \mathrm{d}^{-1}$, Wave 1 peaks at 311.5 admissions/day (Day 64), subsides to a Day 130 trough ($S/N = 0.895 > 0.222$, $\mathcal{R}_{\mathrm{eff}} = 1.028 > 1$), and rebounds to 868.0/day on Day 387 (2.79 times Wave 1) before extinguishing ($I(2000\mathrm{d}) = 0.0$). Zero of 418 closed runs (338 2D plus 80 3D) enter perpetual limit cycles (Figure~\ref{fig:fatigue_sweeps}).
+
+\begin{table}[H]
+\centering
+\caption{Closed \texttt{FatigueSEIRHF} transient rebound summary ($k = 25.0$, $\eta = 0.02\ \mathrm{d}^{-1}$, $\lambda = 1.5$, $A_{\mathrm{ref}} = 10^{-4}N$).}
+\label{tab:closed_fatigue}
+\footnotesize
+\begin{tabular}{@{}rrlrrrrl@{}}
+\toprule
+$\mu$ ($\mathrm{d}^{-1}$) & \textbf{Peaks} & \textbf{Peak Days} & \textbf{Peak Adm (/d)} & $I(2000\mathrm{d})$ & $I(10000\mathrm{d})$ & \textbf{Attack} & \textbf{Trough Check} \\
+\midrule
+0.000 & 2 & [62, 274] & [298.6, 97.3] & 8,643.0 & 156.5 & 50.25\% & $t=170$, $S/N=0.913$, $\mathcal{R}_{\mathrm{eff}}=1.025$ \\
+0.015 & 2 & [63, 261] & [303.1, 117.1] & 7,566.1 & 112.5 & 56.08\% & $t=161$, $S/N=0.904$, $\mathcal{R}_{\mathrm{eff}}=1.025$ \\
+0.025 & 2 & [63, 251] & [306.3, 155.0] & 5,998.8 & 83.7 & 61.21\% & $t=150$, $S/N=0.898$, $\mathcal{R}_{\mathrm{eff}}=1.022$ \\
+0.040 & 2 & [64, 387] & [311.5, 868.0] & 0.0 & 0.0 & 87.56\% & $t=130$, $S/N=0.895$, $\mathcal{R}_{\mathrm{eff}}=1.028$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{../figures/09_closed_fatigue_transient_waves.png}
+\caption{Closed \texttt{FatigueSEIRHF} trajectories across $\mu \in \{0.000, 0.015, 0.025, 0.040\}\ \mathrm{d}^{-1}$ ($A_{\mathrm{ref}} = 10^{-4}N$).}
+\label{fig:closed_waves}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{../figures/09_fatigue_2d_phase_sweeps.png}
+\caption{Regime atlas (3$\times$2 panels): closed \texttt{FatigueSEIRHF} sweeps show 0/338 limit cycles, while open \texttt{FatigueSIRSHF} oscillates across 35.8\% (29/81) of $(\mu, \lambda)$ grid cells.}
+\label{fig:fatigue_sweeps}
+\end{figure}
+
+Adding waning immunity ($\omega = 0.003\ \mathrm{d}^{-1}$, $k = 20.0$, $\eta = 0.10$, $\theta = 0.02$, $\lambda = 2.0$, $A_{\mathrm{ref}} = 10^{-4}N$) yields an exact 5D supercritical Hopf bubble bounded by $\mu_{c1} = 0.037077\ \mathrm{d}^{-1}$ ($M^* = 0.3654$, $I^*/N = 1.04\%$, linear period 1,361.7 d, $\Delta_4 = 1.63\times 10^{-27}$) and $\mu_{c2} = 0.060705\ \mathrm{d}^{-1}$ ($M^* = 0.7576$, $I^*/N = 2.16\%$, period 378.7 d, $\Delta_4 = 3.71\times 10^{-26}$). Inside the bubble, 6,000-day integrations reach peak-to-trough amplitudes $\Delta I/N \in [0.0657, 0.1086]$ (Table~\ref{tab:hopf}, Figures~\ref{fig:hopf_diag} and \ref{fig:hopf_portrait}). In the multi-root fold regime ($k = 60.0$, $\lambda = 3.0$), $M^*$-manifold continuation recovers $\mu_{c1} = 0.051448$ and $\mu_{c2} = 0.052839$ cleanly.
+
+\begin{table}[H]
+\centering
+\caption{Selected 5D Routh-Hurwitz stability and limit-cycle amplitudes for open \texttt{FatigueSIRSHF} ($\omega = 0.003\ \mathrm{d}^{-1}$, $k = 20.0$, $\lambda = 2.0$, $A_{\mathrm{ref}} = 10^{-4}N$).}
+\label{tab:hopf}
+\footnotesize
+\begin{tabular}{@{}rrrrrrl@{}}
+\toprule
+$\mu$ ($\mathrm{d}^{-1}$) & $M^*$ & $I^*/N$ (\%) & $\max\mathrm{Re}(\lambda)$ & $\Delta_4$ & \textbf{LC Amp $\Delta I/N$} & \textbf{Regime} \\
+\midrule
+0.0150 & 0.1772 & 0.506 & $-0.00431$ & $+4.95\times 10^{-11}$ & 0.0000 & Stable endemic \\
+0.0327 & 0.2838 & 0.811 & $-0.00280$ & $+1.82\times 10^{-11}$ & 0.0000 & Stable endemic \\
+0.0371 ($\mu_{c1}$) & 0.3654 & 1.044 & $0.00000$ & $-9.18\times 10^{-23}$ & n/a & Hopf onset \\
+0.0386 & 0.4103 & 1.172 & $+0.00120$ & $-8.17\times 10^{-12}$ & 0.0657 & Limit cycle \\
+0.0444 & 0.6071 & 1.734 & $+0.00436$ & $-2.49\times 10^{-11}$ & 0.1004 & Limit cycle \\
+0.0503 & 0.6979 & 1.994 & $+0.00376$ & $-1.54\times 10^{-11}$ & 0.1086 & Limit cycle \\
+0.0582 & 0.7486 & 2.139 & $+0.00103$ & $-2.70\times 10^{-12}$ & 0.0683 & Limit cycle \\
+0.0607 ($\mu_{c2}$) & 0.7576 & 2.165 & $0.00000$ & $+3.31\times 10^{-24}$ & n/a & Restabilization \\
+0.0680 & 0.7739 & 2.211 & $-0.00290$ & $+4.94\times 10^{-12}$ & 0.0000 & Stable endemic \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+To check whether the Hopf bubble is fragile, Table~\ref{tab:hopf_sens} varies recovery rate $\gamma$, waning rate $\omega$, and risk scale $A_{\mathrm{ref}}$. Every single tested perturbation (7 of 7) preserves both Hopf crossings. Slower waning ($\omega = 0.002\ \mathrm{d}^{-1}$) widens the oscillatory window substantially ($0.0491\ \mathrm{d}^{-1}$), while faster waning ($\omega = 0.005\ \mathrm{d}^{-1}$) narrows it ($0.0058\ \mathrm{d}^{-1}$) and lengthens the onset period to 2,486 days.
+
+\begin{table}[H]
+\centering
+\caption{Sensitivity of exact 5D Routh-Hurwitz Hopf thresholds in \texttt{FatigueSIRSHF} to $\gamma$, $\omega$, and $A_{\mathrm{ref}}$.}
+\label{tab:hopf_sens}
+\footnotesize
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Perturbation} & $\gamma$ & $\omega$ & $A_{\mathrm{ref}}/N$ & $\mu_{c1}$ ($\mathrm{d}^{-1}$) & $\mu_{c2}$ ($\mathrm{d}^{-1}$) & \textbf{Width} ($\mathrm{d}^{-1}$) \\
+\midrule
+Canonical baseline & 0.10 & 0.003 & $1.0\times 10^{-4}$ & 0.03708 & 0.06070 & 0.02363 \\
+Slower recovery & 0.08 & 0.003 & $1.0\times 10^{-4}$ & 0.03193 & 0.05277 & 0.02084 \\
+Faster recovery & 0.12 & 0.003 & $1.0\times 10^{-4}$ & 0.04321 & 0.06849 & 0.02529 \\
+Slower waning & 0.10 & 0.002 & $1.0\times 10^{-4}$ & 0.04419 & 0.09327 & 0.04908 \\
+Faster waning & 0.10 & 0.005 & $1.0\times 10^{-4}$ & 0.03076 & 0.03655 & 0.00579 \\
+Tighter risk scale & 0.10 & 0.003 & $0.5\times 10^{-4}$ & 0.02840 & 0.03633 & 0.00793 \\
+Looser risk scale & 0.10 & 0.003 & $2.0\times 10^{-4}$ & 0.05862 & 0.09367 & 0.03506 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.70\textwidth]{../figures/09_sirs_hopf_bifurcation_diagram.png}
+\caption{Exact 5D Hopf bifurcation diagram for open \texttt{FatigueSIRSHF} along burnout rate $\mu$, plotting equilibrium prevalence, limit-cycle extrema, leading eigenvalue real part, and $\Delta_4(\mu)$.}
+\label{fig:hopf_diag}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.74\textwidth]{../figures/09_sirs_limit_cycle_phase_portrait.png}
+\caption{Phase portrait of an autonomous stable limit cycle inside the Hopf bubble of \texttt{FatigueSIRSHF}.}
+\label{fig:hopf_portrait}
+\end{figure}
+
+Against YouGov fatigue surveys (April 2, 2020 to October 15, 2021; 562 days), simulated fatigue tracks Maryland above linear calendar-time drift ($r = 0.7590$, $p = 1.85\times 10^{-106}$ vs.\ drift $r = 0.7036$; high-vigilance MAE 45.3/day, $r = 0.7592$), while California tracks close to drift ($r = 0.7448$, $p = 1.78\times 10^{-100}$, high-vigilance $r = 0.7797$ vs.\ drift 0.7852; Table~\ref{tab:yougov}, Figure~\ref{fig:yougov}). An 8-parameter admissions-only DE fit on Maryland's training window lowers MAE to 8.16 admissions/day.
+
+\begin{table}[H]
+\centering
+\caption{Empirical alignment between simulated fatigue $F_{\mathrm{sim}}(t)$ and YouGov $F_{\mathrm{obs}}(t)$ (562 days, including the 148-day bridged hiatus).}
+\label{tab:yougov}
+\footnotesize
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+\textbf{State} & \textbf{Time Drift $r$} & \textbf{Bench.\ $r$} & \textbf{Multi-Wave $r$} & \textbf{$p$-value} & \textbf{Winter Peak} & \textbf{MAE (/d)} & \textbf{High-Vig.\ MAE ($r$)} \\
+\midrule
+Maryland (MD) & 0.7036 & 0.6747 & 0.7590 & $1.85\times 10^{-106}$ & 179.3/d & 71.2 & 45.3 (0.7592) \\
+California (CA) & 0.7852 & 0.7351 & 0.7448 & $1.78\times 10^{-100}$ & 1,147.6/d & 569.4 & 357.4 (0.7797) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.84\textwidth]{../figures/09_empirical_fatigue_validation.png}
+\caption{Empirical YouGov fatigue alignment (left) and multi-wave admissions comparisons (right) for Maryland and California. Gray shading marks the 148-day national polling hiatus (September 29, 2020 to February 23, 2021), including the pre-hiatus spike in Maryland.}
+\label{fig:yougov}
+\end{figure}
+
+\subsection{Track C: Safety Threshold, Rollout Inversion, and Converged 2021 OWID Fits}
+Across all 15 cells of the policy matrix ($k_S = 15.0$, $k_V/k_S \in \{1.00, 0.75, 0.50, 0.25, 0.00\}$, $M \in \{0.20, 0.50, 1.00\}$), Eq.~\eqref{eq:estar} agrees with Brent root finding to $1.110\times 10^{-16}$ (Table~\ref{tab:safety_matrix}, Figure~\ref{fig:safety_surf}). Under total post-vaccine abandonment ($k_V = 0$), transmission-blocking efficacy must clear 75.00\%, 88.24\%, and 93.75\% at $M = 0.20, 0.50$, and $1.00$ just to break even on per-contact risk.
+
+\begin{table}[H]
+\centering
+\caption{Analytical critical vaccine efficacy matrix $\mathcal{E}^*(M)$ at $k_S = 15.0$ vs.\ Brent numerical root finding.}
+\label{tab:safety_matrix}
+\small
+\begin{tabular}{@{}clrrrrr@{}}
+\toprule
+$k_V/k_S$ & \textbf{Profile} & $k_V$ & $\mathcal{E}^*(0.20)$ & $\mathcal{E}^*(0.50)$ & $\mathcal{E}^*(1.00)$ & $\max|\text{Ana}-\text{Num}|$ \\
+\midrule
+1.00 & No disinhibition & 15.00 & 0.00\% & 0.00\% & 0.00\% & $0.00\times 10^0$ \\
+0.75 & Mild disinhibition & 11.25 & 18.75\% & 22.06\% & 23.44\% & $5.55\times 10^{-17}$ \\
+0.50 & Moderate disinhibition & 7.50 & 37.50\% & 44.12\% & 46.88\% & $5.55\times 10^{-17}$ \\
+0.25 & Severe disinhibition & 3.75 & 56.25\% & 66.18\% & 70.31\% & $1.11\times 10^{-16}$ \\
+0.00 & Total abandonment & 0.00 & 75.00\% & 88.24\% & 93.75\% & $1.11\times 10^{-16}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{../figures/10_safety_threshold_surface.png}
+\caption{Analytical safety threshold and hazard crossover ($k_S = 15.0$). Panel A maps $\mathcal{E}^*(M)$ over $(M, k_V/k_S)$. Panel B plots hazard crossovers under $k_V = 0$ at $\mathcal{E} = 0.40, 0.70$, and $0.90$ ($M_* = 0.044, 0.156, 0.600$).}
+\label{fig:safety_surf}
+\end{figure}
+
+In Maryland-scale dynamic runs ($k_S = 20.0$, $\beta_0 = 0.45$, $\eta = 0.05$, $\rho = 0.035$, $I_0 = 500$, $M_0 = 0.25$, $T = 365$ d, $A_{\mathrm{ref}} = 10^{-4}N$), zero vaccination peaks at 182.5 admissions/day (15.37\% attack rate). Total mask abandonment ($k_V = 0$) at $\mathcal{E} = 0.45$ pushes peak admissions to 533.8/day and cumulative infections to 52.66\%; $\mathcal{E} = 0.88$ cuts them to 127.0/day and 6.98\% (Table~\ref{tab:seatbelt}, Figure~\ref{fig:seatbelt}). Sweeping rollout velocity $\nu \in [0, 0.015]\ \mathrm{d}^{-1}$ ($k_S = 20, k_V = 2$) reverses monotonicity cleanly across $\mathcal{E}^*$: at $\mathcal{E} = 0.85$, peaks drop monotonically from 182.47 to 43.82/day; at $\mathcal{E} = 0.45$, peaks climb monotonically from 182.47 to 386.12/day. On a $19\times 19$ grid (722 runs, Figure~\ref{fig:svir_contours}), 22.2\% of the policy plane lies inside the perverse surge region at $A_{\mathrm{ref}} = 10^{-4}N$ ($\Delta\mathrm{CumInf} \in [-10.97\%, +43.86\%]$) versus 6.9\% at $A_{\mathrm{ref}} = 10^{-3}N$ ($[-42.90\%, +6.13\%]$).
+
+\begin{table}[H]
+\centering
+\caption{Dynamic SVIR trajectories ($k_S = 20.0$, $A_{\mathrm{ref}} = 10^{-4}N$, $T = 365$ d) and rollout velocity sweep ($k_S = 20.0$, $k_V = 2.0$).}
+\label{tab:seatbelt}
+\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Scenario / Rollout Speed} & \textbf{Peak Adm (/d)} & \textbf{Cum.\ Inf.\ (\%)} & $M_{\max}$ & $\mathcal{E}^*(M_{\max})$ \\
+\midrule
+No vaccine baseline ($\nu = 0.000$, $k_V = 20$) & 182.5 & 15.37\% & 0.250 & 0.000 \\
+Perverse compensation ($\mathcal{E} = 0.45$, $k_V = 0$, $\nu = 0.005$) & 533.8 & 52.66\% & 0.842 & 0.944 \\
+Moderate compensation ($\mathcal{E} = 0.70$, $k_V = 0$, $\nu = 0.005$) & 186.4 & 22.47\% & 0.260 & 0.839 \\
+Safe protective rollout ($\mathcal{E} = 0.88$, $k_V = 0$, $\nu = 0.005$) & 127.0 & 6.98\% & 0.250 & 0.833 \\
+\midrule
+\textit{Rollout sweep ($k_S = 20, k_V = 2$)} & \textit{$\mathcal{E}=0.85$ Peak} & \textit{$\mathcal{E}=0.85$ Inf.} & \textit{$\mathcal{E}=0.45$ Peak} & \textit{$\mathcal{E}=0.45$ Inf.} \\
+$\nu = 0.000\ \mathrm{d}^{-1}$ & 182.47 & 15.37\% & 182.47 & 15.37\% \\
+$\nu = 0.002\ \mathrm{d}^{-1}$ & 160.35 & 11.56\% & 201.10 & 21.12\% \\
+$\nu = 0.005\ \mathrm{d}^{-1}$ & 128.82 & 7.35\% & 236.36 & 28.85\% \\
+$\nu = 0.010\ \mathrm{d}^{-1}$ & 81.72 & 3.61\% & 311.10 & 35.44\% \\
+$\nu = 0.015\ \mathrm{d}^{-1}$ & 43.82 & 1.89\% & 386.12 & 38.06\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{../figures/10_seatbelt_paradox_trajectories.png}
+\caption{Dynamic ``Seatbelt Paradox'' trajectories and rollout-velocity polarity inversion ($k_S = 20.0$, $A_{\mathrm{ref}} = 10^{-4}N$, $T = 365$ d).}
+\label{fig:seatbelt}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{../figures/10_risk_compensation_2d_contours.png}
+\caption{Two-dimensional contour maps over $(\mathcal{E}, k_V/k_S)$ at $A_{\mathrm{ref}} = 10^{-4}N$ (22.2\% perverse zone; $10^{-3}N$ yields 6.9\% in text). Panel A: net shift in cumulative infections. Panel B: shift in peak daily admissions, with break-even separatrices and $\mathcal{E}^*(M = 0.25)$.}
+\label{fig:svir_contours}
+\end{figure}
+
+Applying Eq.~\eqref{eq:nucond} to real 2021 OWID schedules avoids the stalling of unconditional $\nu_{\mathrm{pop}}$ (41.07\% MD, 40.37\% CA), bringing uninfected vaccinated coverage to 58.40-60.75\% (MD) and 60.20-60.40\% (CA) relative to 71.82\% and 73.13\% observed $\ge$1-dose totals. Re-running 7-parameter calibration with a converged DE (\texttt{popsize=8, maxiter=30}) plus \texttt{L-BFGS-B} polish and variance-normalized loss lowers Maryland admissions MAE from 84.5/day (legacy fast run) to 75.2/day (Table~\ref{tab:owid}, Figure~\ref{fig:owid_conv}). Both states still show negative $R^2$ on admissions ($-1.618$ MD, $-0.335$ CA) and wide collinear Gauss-Newton standard errors on $\beta_0$, $k_S$, and $\mathcal{E}$, directly reflecting the absence of Alpha/Delta variant jumps and waning immunity in a single-strain 2021 SVIR model. On the fixed counterfactual baseline, pairing severe abandonment ($k_V/k_S = 0.05$) with $\mathcal{E} = 0.50$ still adds 8.57\% of the state population in excess cumulative infections relative to cautious vaccination ($k_V/k_S = 1.0$, $\mathcal{E} = 0.85$) in both Maryland and California.
+
+\begin{table}[H]
+\centering
+\caption{Converged 2021 OWID \texttt{SVIRRiskCompensation} fits ($\mathcal{L}_{\mathrm{bal}}$, DE \texttt{popsize=8, maxiter=30} + \texttt{L-BFGS-B} polish; 277 days) and fixed-baseline counterfactual excess infections.}
+\label{tab:owid}
+\footnotesize
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+\textbf{State} & \textbf{OWID $V$\%} & \textbf{Cond.\ $V$\%} & \textbf{Adm MAE} & \textbf{Adm RMSE} & \textbf{Adm $R^2$} & \textbf{Mask MAE} & $k_V/k_S$ ($\mathcal{E}$) & \textbf{Excess (\%$N$)} \\
+\midrule
+MD & 71.82\% & 58.40\% & 75.2/d & 87.9/d & $-1.618$ & 0.0998 & 0.000* (0.300*) & +8.57\% \\
+CA & 73.13\% & 60.20\% & 439.4/d & 510.2/d & $-0.335$ & 0.0624 & 0.693 (0.320) & +8.57\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.84\textwidth]{../figures/journal_track_c_owid_converged.png}
+\caption{Converged 2021 OWID SVIR calibration (solid black) and fixed-baseline counterfactuals (dashed cautious, dash-dot severe compensation) for Maryland and California, with fitted vs.\ observed CTIS mask adherence below.}
+\label{fig:owid_conv}
+\end{figure}
+
+\section{Discussion and Limitations}
+Three practical lessons come out of putting all three tracks side by side.
+
+First, commercial mobility sensors fail as transmission proxies once indoor precautions decouple from foot traffic. In both the legacy and rebalanced Track A runs, \texttt{ExogenousMobilitySEIR} fits flat spring-summer lockdowns nicely (MAE 32-37/day) and then blows up during late-2020 reopening (holdout MAE 457-738/day). Second, rebalancing Track A teaches an equally important lesson about multi-stream calibration: the headline 87.7\% holdout advantage in our legacy run depended partly on extreme CTIS survey weighting that pushed $k$ and $\eta$ into upper bounds. Once balanced, \texttt{EndogenousSEIRH} achieves a dramatic training fit (MAE 9.49/day, $R^2 = 0.696$) with four of five Maryland parameters cleanly in the interior, yet closed feedback alone cannot create an autonomous winter wave after a quiet summer, letting a simple constant-$\beta_0 = 0.15$ baseline match it on holdout MAE (87.68 vs.\ 101.05/day). Third, Track B resolves why: fatigue produces large transient second waves in closed systems (2.8$\times$ at $\mu = 0.040$), while true perpetual cycles require immunity waning ($\omega > 0$) and persist across every tested perturbation of $\gamma$, $\omega$, and $A_{\mathrm{ref}}$. Finally, Theorem~1 clarifies policy messaging during imperfect vaccination: efficacy against \emph{transmission} interacts directly with behavioral relaxation, and faster rollout only helps monotonically above $\mathcal{E}^*(M)$.
+
+Important limitations remain. In Track A, the fixed Hill parameter $M_{50} = 0.50$ causes mask under-prediction when $A_{\mathrm{ref}} = 10^{-4}N$ (train mask MAE 0.432), and $I_0$ still touches bounds; estimating $M_{50}$ (or separating mask scaling from contact scaling) is a natural next step. In Track B, national YouGov polling paused for 148 days across the Winter 2020-2021 wave, leaving linear interpolation and an edge spike of 0.80 in Maryland, and California's linear calendar-time drift (0.7852) slightly beats model fatigue correlations. Across all tracks, our ODE models treat each state as homogeneous and single-strain, omitting Alpha/Delta transmissibility shifts, seasonality, age-structured contacts, and pre-July 2020 reporting changes (forcing the $\sim$7.7\% backcast). That structural gap shows up directly in the negative admissions $R^2$ and collinear standard errors of the converged 2021 OWID SVIR fits.
+
+\section{Software Reproducibility and Verification}
+All code lives under \texttt{src/}, orchestrated by executed notebooks (\texttt{notebooks/06}, \texttt{08}, \texttt{09}, \texttt{10}), the journal recalibration script (\texttt{scripts/rerun\_journal\_calibration.py}), and the deterministic CLI (\texttt{run\_simulator.py}). Dependencies are listed in \texttt{requirements.txt}. Running \texttt{python -m unittest discover -s tests -v} passes \textbf{77 of 77 tests} across six suites (\texttt{test\_ingestion}, \texttt{test\_fusion}, \texttt{test\_models}, \texttt{test\_calibration}, \texttt{test\_analysis}, \texttt{test\_simulator}) in 123.62 seconds (Table~\ref{tab:repro}).
+
+\begin{table}[H]
+\centering
+\caption{CLI scenario presets (\texttt{run\_simulator.py}) and automated test coverage.}
+\label{tab:repro}
+\small
+\begin{tabular}{@{}lllp{4.8cm}@{}}
+\toprule
+\textbf{Preset / Suite} & \textbf{Model Mode} & \textbf{Key Options / Count} & \textbf{Verified Role} \\
+\midrule
+\texttt{billiard-ball} & \texttt{baseline} & \texttt{--a-ref-scale} & Constant-$\beta_0$ benchmark \\
+\texttt{thermostat} & \texttt{endogenous} & \texttt{--out-json, --out-fig} & Severity-memory damping \\
+\texttt{fatigue-resurgence} & \texttt{fatigue / fatigue-sirs} & Closed or open mode & Burnout rebound and cycles \\
+\texttt{seatbelt-paradox} & \texttt{svir} & Disinhibition \& efficacy & Risk-compensation surge ($<$5 s) \\
+6 \texttt{unittest} modules & All 7 ODEs & 77 / 77 passed (123.62 s) & Conservation, Hopf, $\mathcal{E}^*(M)$, CLI, PDFs \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Conclusion}
+Human risk perception, cumulative fatigue, and post-vaccination relaxation belong inside epidemic models as explicit dynamical variables, tested transparently against data and against simpler baselines. Endogenous severity memory eliminates the reopening divergence of Google mobility forcing and captures early dynamics far better under balanced weighting (training MAE 9.49/day), though closed feedback still requires fatigue or waning immunity to explain sustained resurgence. Closed burnout creates sharp transient rebounds without limit cycles, whereas waning immunity supports a robust supercritical Hopf bubble across all seven sensitivity checks. For vaccination campaigns, the exact threshold $\mathcal{E}^*(M) = (k_S - k_V)M/(1 + k_SM)$ shows why messaging around transmission efficacy remains essential whenever precautions are relaxed. Future work should jointly estimate $M_{50}$ with Bayesian MCMC uncertainty quantification, introduce multi-strain Alpha/Delta/Omicron dynamics with seasonality, and extend the panel to county-level networks.
+
+\section*{Declarations}
+\noindent\textbf{Data and Code Availability.} Source code, notebooks, figures, and tests are hosted at \url{https://github.com/yugaswaniwork/behavioral-epidemic-project} (permanent Zenodo DOI to be minted upon journal submission). All underlying datasets are publicly available from CMU Delphi COVIDcast/Meta CTIS, YouGov, OxCGRT, Google Community Mobility, and OWID.
+
+\noindent\textbf{Author Contributions (CRediT).} Yug Aswani: Conceptualization, Data curation, Formal analysis, Methodology, Software, Validation, Visualization, Writing (original draft and revision). Dr.\ Sergey Lapin: Supervision, Methodology advisement, Curriculum framework, Review.
+
+\noindent\textbf{Ethics Statement.} This study uses exclusively aggregate or de-identified secondary public datasets and required no institutional review board approval.
+
+\noindent\textbf{Funding and Competing Interests.} This research received no external grant funding. The author declares no competing financial or non-financial interests.
+
+\noindent\textbf{AI-Assisted Editing Disclosure.} Large language model tooling was used for code debugging assistance and draft prose copyediting; the author verified all equations, analyses, citations, and conclusions and takes full responsibility for the manuscript.
+
+\begin{thebibliography}{99}
+\bibitem{bedson2021} Bedson, J., Skrip, L.\ A., Pedi, D., et al.\ (2021). A review and agenda for integrated disease models including social and behavioural factors. \textit{Nature Human Behaviour}, 5(7), 834-846. \url{https://doi.org/10.1038/s41562-021-01136-2}
+\bibitem{burnham2002} Burnham, K.\ P., \& Anderson, D.\ R.\ (2002). \textit{Model Selection and Multimodel Inference} (2nd ed.). Springer-Verlag, New York. \url{https://doi.org/10.1007/b97636}
+\bibitem{fenichel2011} Fenichel, E.\ P., Castillo-Chavez, C., Ceddia, M.\ G., et al.\ (2011). Adaptive human behavior in epidemiological models. \textit{PNAS}, 108(15), 6306-6311. \url{https://doi.org/10.1073/pnas.1011250108}
+\bibitem{funk2009} Funk, S., Gilad, E., Watkins, C., \& Jansen, V.\ A.\ A.\ (2009). The spread of awareness and its impact on epidemic outbreaks. \textit{PNAS}, 106(16), 6872-6877. \url{https://doi.org/10.1073/pnas.0810762106}
+\bibitem{funk2010} Funk, S., Salath\'e, M., \& Jansen, V.\ A.\ A.\ (2010). Modelling the influence of human behaviour on the spread of infectious diseases: A review. \textit{J.\ R.\ Soc.\ Interface}, 7(50), 1247-1256. \url{https://doi.org/10.1098/rsif.2010.0142}
+\bibitem{heffernan2005} Heffernan, J.\ M., Smith, R.\ J., \& Wahl, L.\ M.\ (2005). Perspectives on the basic reproductive ratio. \textit{J.\ R.\ Soc.\ Interface}, 2(4), 281-293. \url{https://doi.org/10.1098/rsif.2005.0042}
+\bibitem{keeling2008} Keeling, M.\ J., \& Rohani, P.\ (2008). \textit{Modeling Infectious Diseases in Humans and Animals}. Princeton University Press.
+\bibitem{kermack1927} Kermack, W.\ O., \& McKendrick, A.\ G.\ (1927). A contribution to the mathematical theory of epidemics. \textit{Proc.\ R.\ Soc.\ A}, 115(772), 700-721. \url{https://doi.org/10.1098/rspa.1927.0118}
+\bibitem{ledder2023} Ledder, G.\ (2023). \textit{Mathematical Modeling for Epidemiology and Ecology} (2nd ed.). Springer. \url{https://doi.org/10.1007/978-3-031-09454-5}
+\bibitem{mahmud2025} Mahmud, M.\ S., Eshun, S., Espinoza, B., \& Kadelka, C.\ (2025). Adaptive human behavior and delays in information availability autonomously modulate epidemic waves. \textit{PNAS Nexus}, 4(5), pgaf145. \url{https://doi.org/10.1093/pnasnexus/pgaf145}
+\bibitem{peltzman1975} Peltzman, S.\ (1975). The effects of automobile safety regulation. \textit{J.\ Polit.\ Econ.}, 83(4), 677-725. \url{https://doi.org/10.1086/260352}
+\bibitem{ryan2024} Ryan, M., Brindal, E., Roberts, M., \& Hickson, R.\ I.\ (2024). A behaviour and disease transmission model: Incorporating the Health Belief Model into a simple transmission model. \textit{J.\ R.\ Soc.\ Interface}, 21(215), 20240038. \url{https://doi.org/10.1098/rsif.2024.0038}
+\bibitem{verelst2016} Verelst, F., Willem, L., \& Beutels, P.\ (2016). Behavioural change models for infectious disease transmission: A systematic review (2010-2015). \textit{J.\ R.\ Soc.\ Interface}, 13(125), 20160820. \url{https://doi.org/10.1098/rsif.2016.0820}
+\bibitem{vynnycky2010} Vynnycky, E., \& White, R.\ G.\ (2010). \textit{An Introduction to Infectious Disease Modelling}. Oxford University Press.
+\end{thebibliography}
+
+\appendix
+\section{Glossary of Symbols and Terms}
+\footnotesize
+\begin{tabular}{@{}lp{11.5cm}@{}}
+\toprule
+\textbf{Term / Symbol} & \textbf{Definition and Units} \\
+\midrule
+$A_{\mathrm{crowd}}(t)$ & Weighted 14-day Gaussian kernel mean of YouGov crowd-avoidance scores, $[0, 1]$. \\
+$\mathrm{Adm}_{\mathrm{obs}}, \mathrm{Adm}_{\mathrm{sim}}$ & Observed and simulated daily inpatient COVID-19 hospital admissions (persons/day). \\
+AICc / BIC & Small-sample corrected Akaike and Bayesian Information Criteria; lower values indicate stronger support. \\
+$A_{\mathrm{ref}}$ & Reference admissions scale converting daily flow to dimensionless risk ($10^{-3}N$ legacy; $10^{-4}N$ flow-calibrated). \\
+$\alpha$ & Mobility coupling strength in \texttt{ExogenousMobilitySEIR}, or infection-driven awareness rate in Funk's model. \\
+$\beta_0, \beta_{\mathrm{eff}}$ & Baseline and effective per-contact transmission rates ($\mathrm{day}^{-1}$). \\
+CTIS & CMU Delphi / Meta COVID-19 Trends and Impact Survey supplying daily mask adherence and standard error $\sigma_M$. \\
+$\Delta_4$ & Fourth Routh-Hurwitz minor of the 5D Jacobian; $\Delta_4 = 0$ marks a Hopf bifurcation crossing. \\
+$\delta$ & Hospital discharge/departure rate from occupied beds $H$ (default $0.10\ \mathrm{d}^{-1}$). \\
+$\mathcal{E}, \mathcal{E}^*(M)$ & Vaccine transmission-blocking efficacy and critical break-even efficacy surface from Theorem~1. \\
+$\eta$ & Relaxation rate of perceived risk memory $M(t)$ ($\mathrm{day}^{-1}$). \\
+$F(t), F_{\mathrm{obs}}(t)$ & Latent cumulative behavioral fatigue and YouGov empirical fatigue index $1 - A_{\mathrm{crowd}}(t)$. \\
+$g(M)$ & Monotone Hill observation link mapping $M \in [0,\infty)$ to mask adherence $[M_{\min}, M_{\max}]$. \\
+$\gamma$ & Recovery/removal rate from infectious compartment $I$ (default $0.10\ \mathrm{d}^{-1}$). \\
+Hopf bifurcation & Qualitative stability change where complex-conjugate eigenvalues cross the imaginary axis, creating or destroying a limit cycle. \\
+$k, k_S, k_V$ & Dimensionless risk sensitivities (all susceptibles, unvaccinated, and vaccinated cohorts). \\
+$\lambda$ & Exponential burnout discount exponent reducing effective vigilance via $e^{-\lambda F}$. \\
+$M(t), M_{50}$ & Dimensionless perceived risk state and Hill half-saturation constant (default $0.50$). \\
+MAE / RMSE & Mean absolute error and root mean square error between observed and simulated admissions (persons/day). \\
+$\mathrm{Mob}(t)$ & 7-day centered Google commercial mobility composite, $(\text{retail}+\text{transit}+\text{workplaces})/300$. \\
+$\mu, \mu_{c1}, \mu_{c2}$ & Fatigue buildup rate and destabilizing/restabilizing supercritical Hopf thresholds ($\mathrm{day}^{-1}$). \\
+$\nu_{\mathrm{pop}}, \nu_{\mathrm{cond}}$ & Unconditional per-capita OWID vaccine velocity and conditional per-unvaccinated hazard ($\mathrm{day}^{-1}$). \\
+$\omega$ & Waning immunity rate returning recovered hosts $R$ to susceptible class $S$ ($\mathrm{day}^{-1}$). \\
+$\mathcal{R}_0, \mathcal{R}_{\mathrm{eff}}$ & Basic reproduction number ($\beta_0/\gamma$) and effective time-varying reproduction number. \\
+Risk compensation & Behavioral relaxation following perceived protection (e.g., lower $k_V < k_S$ after vaccination). \\
+$\rho$ & Infection-hospitalization fraction linking infectious removals $\gamma I$ to hospital arrivals. \\
+$\sigma, \sigma_A$ & Incubation transition rate ($0.20\ \mathrm{d}^{-1}$); fractional susceptibility reduction from awareness in Funk's model. \\
+$\theta$ & Behavioral fatigue recovery/relaxation rate ($\mathrm{day}^{-1}$). \\
+\bottomrule
+\end{tabular}
+
+\printindex
+
+\end{document}
