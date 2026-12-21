@@ -52,10 +52,8 @@ behavioral-epidemic-project/
 │   ├── test_analysis.py                             # 5D Jacobian, Hopf continuation & SVIR sweeps
 │   └── test_simulator.py                            # CLI presets, JSON/PNG telemetry & PDF glyph checks
 ├── report/
-│   ├── research_paper_journal_v2.pdf                # Final monochrome journal manuscript (linked Contents & Index)
+│   ├── final_research_paper.pdf                     # Final monochrome journal manuscript (linked Contents & Index)
 │   ├── research_paper.tex                           # Overleaf-ready LaTeX source with \tableofcontents & \printindex
-│   ├── research_paper_journal.pdf                   # Earlier monochrome journal build
-│   ├── research_paper.pdf                           # Earlier accented research paper build
 │   ├── behavioral_epidemic_research_proposal.pdf
 │   ├── behavioral_epidemic_project_workflow_guide.pdf
 │   ├── behavioral_epidemic_technical_workflow_blueprint.pdf
